@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "huemcp",
   "display_name": "Philips Hue MCP Server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Philips Hue MCP Server for controlling Philips Hue smart lights",
   "author": {
     "name": "Fl0p",
