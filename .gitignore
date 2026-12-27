@@ -146,3 +146,6 @@ vite.config.ts.timestamp-*
 
 # ignore gitpmoji directory
 .gitpmoji
+
+# private local notes, never committed
+*.local.md
