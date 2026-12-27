@@ -1,7 +1,14 @@
 name: Build and Release
 
+# Two ways to release the version written in package.json:
+#   - run this workflow by hand on main: it creates the tag v<version>;
+#   - push the tag v<version> yourself.
+# Either way the version must be new: see "Check that the version is new".
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
 
 jobs:
   build-release:
@@ -23,6 +30,23 @@ jobs:
           # which lags the security releases this pin exists to pick up.
           check-latest: true
 
+      # A release whose tag already sits on another commit would put new
+      # files under an old version: softprops reuses an existing tag as it is.
+      - name: Check that the version is new
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json"
+            exit 1
+          fi
+          # The last line is the commit also for an annotated tag.
+          existing=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)
+          if [ -n "$existing" ] && [ "$existing" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::$tag already exists at another commit. Raise the version in package.json, manifest.json and server/server.ts first."
+            exit 1
+          fi
+
       - name: Enable Corepack
         run: corepack enable
 
@@ -41,6 +65,13 @@ jobs:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
 
+      # yarn mcpb has built dist/, which the comparison with Node needs.
+      - name: Go tests, parity with Node included
+        working-directory: go
+        env:
+          HUEMCP_PARITY: '1'
+        run: go vet ./... && go test ./...
+
       - name: Build Go service binaries
         working-directory: go
         run: make release
@@ -50,7 +81,7 @@ jobs:
         run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
 
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: Release v${{ steps.version.outputs.version }}
@@ -62,6 +93,10 @@ jobs:
             go/bin/huemcp-linux-arm64
             go/bin/huemcp-linux-amd64
             go/bin/huemcp-darwin-arm64
+            go/bin/huemcp-darwin-amd64
+            go/bin/huemcp-windows-amd64.exe
+            go/bin/SHA256SUMS
+          fail_on_unmatched_files: true
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

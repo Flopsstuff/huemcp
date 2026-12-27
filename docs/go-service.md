@@ -14,6 +14,11 @@ Releases carry one binary per platform next to `huemcp.mcpb`:
 | `huemcp-linux-arm64` | 64-bit ARM Linux (Raspberry Pi 3/4/5 with a 64-bit OS) |
 | `huemcp-linux-amd64` | x86-64 Linux |
 | `huemcp-darwin-arm64` | macOS on Apple silicon |
+| `huemcp-darwin-amd64` | macOS on Intel |
+| `huemcp-windows-amd64.exe` | 64-bit Windows; built but not run by anyone yet |
+| `SHA256SUMS` | Checksums of the files above: `shasum -a 256 -c SHA256SUMS` in the folder with the download |
+
+There is no separate ARMv7 build: the ARMv6 binary is the one for every 32-bit ARM Linux.
 
 To build it yourself you need Go (the version in `go/go.mod`; an older `go` downloads it on its own):
 
