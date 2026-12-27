@@ -2,6 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { Server as NodeHttpServer } from "node:http";
 import { AddressInfo } from "node:net";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -162,6 +163,11 @@ test("stdio still offers every tool, the old eight included", async () => {
     "set_light",
     "activate_scene",
   ]);
+
+  // The version is written in server.ts and in package.json, which names the
+  // release tag: they must not drift apart.
+  const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+  assert.equal(client.getServerVersion()?.version, packageJson.version);
 
   const rooms = await client.callTool({ name: "list_rooms", arguments: {} });
   assert.deepEqual(Object.keys(JSON.parse(text(rooms))), ["1", "2", "3"]);
