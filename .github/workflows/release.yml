@@ -35,6 +35,16 @@ jobs:
       - name: Build binary
         run: yarn mcpb
 
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - name: Build Go service binaries
+        working-directory: go
+        run: make release
+
       - name: Get version from package.json
         id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
@@ -48,6 +58,10 @@ jobs:
           prerelease: false
           files: |
             build/huemcp.mcpb
+            go/bin/huemcp-linux-armv6
+            go/bin/huemcp-linux-arm64
+            go/bin/huemcp-linux-amd64
+            go/bin/huemcp-darwin-arm64
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

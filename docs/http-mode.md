@@ -86,8 +86,10 @@ HUEMCP_HTTP_TOKEN=<token>
 
 In this mode the log goes to stderr, which systemd collects (`journalctl -u huemcp`), and not to `dist/huemcp.log`.
 
+On a small board such as a Raspberry Pi Zero, the [Go binary](./go-service.md) serves the same endpoints without Node.js and starts much faster.
+
 ## Security
 
 - The token is the only protection. Anyone who has it can switch the lights; nobody without it can.
-- The connection is plain HTTP, so on the network the token travels unencrypted. That is acceptable on a home network you trust. Do not open the port to the internet as it is: put a TLS-terminating reverse proxy or a tunnel in front.
+- The connection is plain HTTP, so on the network the token travels unencrypted. That is acceptable on a home network you trust. Do not open the port to the internet as it is: put a TLS-terminating reverse proxy or a tunnel in front. If the proxy runs on the same machine in front of the [Go binary](./go-service.md) listening on `127.0.0.1`, it must rewrite `Host` to the upstream address (see the differences listed there).
 - There is no limit on failed attempts. Use a long random token.

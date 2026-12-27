@@ -141,6 +141,9 @@ vite.config.ts.timestamp-*
 #cursorignore file
 .cursorignore
 
+# Go service binaries
+/go/bin/
+
 # MCPB bundles
 *.mcpb
 

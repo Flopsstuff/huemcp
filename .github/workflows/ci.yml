@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Node tests
+        run: yarn test
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - name: Go vet
+        working-directory: go
+        run: go vet ./...
+
+      # HUEMCP_PARITY=1 makes the Node-Go comparison fail instead of skipping
+      # when the Node build is missing.
+      - name: Go tests, parity with Node included
+        working-directory: go
+        env:
+          HUEMCP_PARITY: '1'
+        run: go test ./...
+
+      - name: Build release binaries
+        working-directory: go
+        run: |
+          make release
+          file bin/*
+          file bin/huemcp-linux-armv6 | grep -q 'ARM, EABI5.*statically linked'
+
+      - name: Set up qemu for 32-bit ARM
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+      - name: Parity of the ARMv6 binary, under qemu
+        working-directory: go
+        env:
+          HUEMCP_PARITY: '1'
+        run: HUEMCP_PARITY_BINARY="$PWD/bin/huemcp-linux-armv6" go test -count=1 ./internal/parity/

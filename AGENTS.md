@@ -43,6 +43,14 @@ yarn mcpb           # Build, generate manifest, and create MCPB bundle
 ```
 `manifest.json` is committed and lists every tool: regenerate it with `yarn manifest` whenever a tool is added, removed or redescribed.
 
+### Go service
+```bash
+cd go && make build      # bin/huemcp for this machine
+cd go && make release    # static binaries: linux armv6/arm64/amd64, darwin arm64
+cd go && go vet ./... && go test ./...
+yarn build && cd go && HUEMCP_PARITY=1 go test ./internal/parity/   # Node and Go side by side
+```
+
 ## Architecture
 
 - **Source code**: `server/` (rootDir in tsconfig.json)
@@ -71,6 +79,15 @@ yarn mcpb           # Build, generate manifest, and create MCPB bundle
 - Refuses to start without a token or without a configured bridge: the setup tools are not served over HTTP
 - At start `HueMCPServer.warmUp()` makes one request to the bridge with its own 30 s timeout, and tool calls wait for it: the first request of a process takes 6-8 s on a Raspberry Pi Zero W, longer than `HUE_TIMEOUT_MS`
 - Details for users: `docs/http-mode.md`
+
+### Go Service (`go/`)
+- A second implementation of `serve` only, as one static binary (`CGO_ENABLED=0`) for small boards such as a Raspberry Pi Zero (ARMv6). Details for users: `docs/go-service.md`
+- `cmd/huemcp`: CLI (`serve`, `version`, `help`); `internal/hue`: bridge client; `internal/home`: names, colors, `get_home`, `set_light`, `activate_scene`; `internal/tools`: the tool list; `internal/server`: HTTP, token, MCP JSON-RPC, warm-up; `internal/jsv`: JSON values with JavaScript's key order and printing, so replies match byte for byte; `internal/fakebridge`: the test bridge; `internal/parity`: the Node-Go comparison
+- The MCP layer is written by hand to answer as the Node SDK's stateless JSON mode does; the MCP Go SDK answers differently (`Accept`, unknown tools, batches)
+- Reads settings from the environment only, never `hue-config.json`. Dependencies: the standard library and `golang.org/x/text`
+- The version comes from `package.json` at build time (`go/Makefile`)
+- **Change both versions together**: a change to `serve`, a tool, a reply or error text, or a schema goes into `server/` and `go/` in one PR. `go/internal/parity` compares both servers on about a hundred requests and runs in CI
+- `/go/` is kept out of the MCPB bundle by `.mcpbignore`
 
 ### Hue Bridge Client (`server/hue-bridge-client.ts`)
 - HTTP client for Philips Hue API v1

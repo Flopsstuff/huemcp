@@ -67,6 +67,18 @@ node dist/index.js serve --host 0.0.0.0
 
 Clients connect to `http://<host>:4830/mcp` and send `Authorization: Bearer <token>`. See the [HTTP Mode guide](./docs/http-mode.md).
 
+### One Binary for Small Boards (Go)
+
+The HTTP mode also exists as a single static Go binary that needs no Node.js, made for boards such as a Raspberry Pi Zero. Releases carry `huemcp-linux-armv6`, `huemcp-linux-arm64`, `huemcp-linux-amd64` and `huemcp-darwin-arm64`:
+
+```bash
+export HUE_BRIDGE_IP="<bridge address>" HUE_API_KEY="<api key>"
+export HUEMCP_HTTP_TOKEN="$(openssl rand -hex 32)"
+./huemcp-linux-armv6 serve --host 0.0.0.0
+```
+
+It reads its settings from the environment only. See the [Go Service guide](./docs/go-service.md).
+
 **Need Bridge IP and API key?** See [Manual Setup Guide](./docs/manual-setup.md) for step-by-step instructions using mDNS and curl.
 
 ## Technical Details

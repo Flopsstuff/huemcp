@@ -94,6 +94,8 @@ Lights without a room: Garland off
 
 `huemcp serve` offers the control tools over MCP Streamable HTTP, protected by a token. The setup tools are not available there. See the [HTTP Mode guide](./http-mode.md).
 
+The same HTTP mode is available as one static Go binary for small boards such as a Raspberry Pi Zero. See the [Go Service guide](./go-service.md).
+
 ## Usage in MCP Clients
 
 After configuration, you can control your lights through any MCP-compatible client (e.g., Claude Desktop, Cursor).
@@ -102,4 +104,5 @@ After configuration, you can control your lights through any MCP-compatible clie
 
 - [Philips Hue API Documentation](./hue-api.md) - Philips Hue API Documentation V1 + V2 single doc
 - [HTTP Mode guide](./http-mode.md) - Running the server for clients on the network
+- [Go Service guide](./go-service.md) - The HTTP mode as one static binary, for small boards
 - [Manual Setup Guide](./manual-setup.md) - Step-by-step instructions for manual Bridge discovery and API key generation
