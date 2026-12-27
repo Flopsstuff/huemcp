@@ -69,7 +69,7 @@ Clients connect to `http://<host>:4830/mcp` and send `Authorization: Bearer <tok
 
 ### One Binary for Small Boards (Go)
 
-The HTTP mode also exists as a single static Go binary that needs no Node.js, made for boards such as a Raspberry Pi Zero. Releases carry `huemcp-linux-armv6`, `huemcp-linux-arm64`, `huemcp-linux-amd64` and `huemcp-darwin-arm64`:
+The HTTP mode also exists as a single static Go binary that needs no Node.js, made for boards such as a Raspberry Pi Zero. Releases carry binaries for Linux (32-bit ARM, ARM64, x86-64), macOS (Apple silicon, Intel) and Windows, for example `huemcp-linux-armv6`:
 
 ```bash
 export HUE_BRIDGE_IP="<bridge address>" HUE_API_KEY="<api key>"

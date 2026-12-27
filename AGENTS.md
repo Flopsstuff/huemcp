@@ -43,10 +43,13 @@ yarn mcpb           # Build, generate manifest, and create MCPB bundle
 ```
 `manifest.json` is committed and lists every tool: regenerate it with `yarn manifest` whenever a tool is added, removed or redescribed.
 
+### Releasing
+The `Build and Release` workflow publishes `huemcp.mcpb`, the Go binaries and `SHA256SUMS` under the tag `v<version>`, with the version taken from `package.json`. It runs when started by hand on `main` or when the tag `v<version>` is pushed. It refuses a version whose tag already exists at another commit, so raise the version first, in three places that a test keeps in step: `package.json`, `manifest.json` (`yarn manifest`) and `server/server.ts`. The Go binary takes its version from `package.json` at build time.
+
 ### Go service
 ```bash
 cd go && make build      # bin/huemcp for this machine
-cd go && make release    # static binaries: linux armv6/arm64/amd64, darwin arm64
+cd go && make release    # static binaries for every release platform, plus SHA256SUMS
 cd go && go vet ./... && go test ./...
 yarn build && cd go && HUEMCP_PARITY=1 go test ./internal/parity/   # Node and Go side by side
 ```
