@@ -22,6 +22,8 @@ A flag wins over its environment variable. The token has no flag: a command line
 
 The server refuses to start when the token is missing or shorter than 16 characters, and when the bridge is not configured.
 
+At start the server makes one request to the bridge and logs the result: `Hue Bridge answered` with the number of lights, or `Hue Bridge did not answer at start` with the reason, which is the first thing to look for when the bridge address or key is wrong. That request also takes the cost of the process's first network call, which is several seconds on a small board such as a Raspberry Pi Zero; tool calls that arrive meanwhile wait for it.
+
 The default address serves this machine only. To serve the home network, listen on `0.0.0.0` or on the machine's own address.
 
 ## Endpoints

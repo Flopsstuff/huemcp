@@ -56,6 +56,16 @@ async function runServe(argv: string[]) {
     );
   }
 
+  // Started before the port opens, so that no tool call can get ahead of it.
+  const warmUpStarted = Date.now();
+  app.warmUp().then(
+    (lights) => logger.info("Hue Bridge answered", { lights, ms: Date.now() - warmUpStarted }),
+    (error) =>
+      logger.warn("Hue Bridge did not answer at start", {
+        error: error instanceof Error ? error.message : String(error),
+      })
+  );
+
   const httpServer = await startHttpServer(app, options);
   const shutdown = () => {
     logger.info("Server shutting down");

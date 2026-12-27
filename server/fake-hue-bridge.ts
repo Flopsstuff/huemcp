@@ -26,6 +26,8 @@ export interface FakeBridge {
   calls: FakeCall[];
   /** When true, requests are accepted and never answered. */
   hang: boolean;
+  /** Delay of the next request only, in ms: a board whose first request is slow. */
+  slowNextMs: number;
   /** Optional reply to a PUT, to answer it with errors. */
   respond: ((path: string, body: Record<string, unknown>) => unknown[] | undefined) | null;
   /** "host:port", usable as the bridge IP. */
@@ -75,6 +77,7 @@ export async function startFakeBridge(): Promise<FakeBridge> {
     home: makeHome(),
     calls: [],
     hang: false,
+    slowNextMs: 0,
     respond: null,
     address: "",
     close: async () => {},
@@ -83,12 +86,17 @@ export async function startFakeBridge(): Promise<FakeBridge> {
   const server = createServer((req, res) => {
     if (bridge.hang) return;
 
+    const delay = bridge.slowNextMs;
+    bridge.slowNextMs = 0;
+
     let raw = "";
     req.on("data", (chunk) => (raw += chunk));
     req.on("end", () => {
       const send = (body: unknown) => {
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(body));
+        setTimeout(() => {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(body));
+        }, delay);
       };
 
       const prefix = `/api/${API_KEY}`;

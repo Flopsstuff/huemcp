@@ -69,6 +69,7 @@ yarn mcpb           # Build, generate manifest, and create MCPB bundle
 - `Authorization: Bearer <token>` is checked on everything except `GET /health`, and before the path and method
 - Settings: `HUEMCP_HTTP_HOST` (default `127.0.0.1`), `HUEMCP_HTTP_PORT` (default `4830`), `HUEMCP_HTTP_TOKEN` (required, 16+ characters); flags `--host`, `--port`. The token has no flag on purpose
 - Refuses to start without a token or without a configured bridge: the setup tools are not served over HTTP
+- At start `HueMCPServer.warmUp()` makes one request to the bridge with its own 30 s timeout, and tool calls wait for it: the first request of a process takes 6-8 s on a Raspberry Pi Zero W, longer than `HUE_TIMEOUT_MS`
 - Details for users: `docs/http-mode.md`
 
 ### Hue Bridge Client (`server/hue-bridge-client.ts`)

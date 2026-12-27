@@ -21,6 +21,8 @@ import {
  */
 export type ServerMode = "stdio" | "http";
 
+const WARM_UP_TIMEOUT_MS = 30000;
+
 const NOT_CONFIGURED = "Bridge not configured. Run discover_bridge and complete_bridge_setup first.";
 
 function hueTimeoutMs(): number {
@@ -76,6 +78,8 @@ export class HueMCPServer {
   private bridgeClient: HueBridgeClient | null = null;
   private bridgeDiscovery: BridgeDiscovery;
   private logger = Logger.getInstance();
+  /** Settles when the warm-up request is over; resolved if there was none. */
+  private warm: Promise<void> = Promise.resolve();
 
   constructor(private mode: ServerMode = "stdio") {
     this.configManager = new ConfigManager();
@@ -94,6 +98,34 @@ export class HueMCPServer {
 
   isConfigured(): boolean {
     return this.configManager.isConfigured();
+  }
+
+  /**
+   * Makes the process's first request to the bridge, with a timeout of its
+   * own. On a small board that first request takes several seconds (measured
+   * 6-8 s on a Raspberry Pi Zero W), longer than the timeout of a tool call,
+   * so without this the first call after every start failed while the bridge
+   * was fine. Tool calls that arrive meanwhile wait for it instead of racing
+   * it. Resolves to the number of lights, which doubles as a start-up check of
+   * the address and the key.
+   */
+  warmUp(timeoutMs: number = WARM_UP_TIMEOUT_MS): Promise<number> {
+    const config = this.configManager.getConfig();
+    if (!config) {
+      return Promise.reject(new Error(NOT_CONFIGURED));
+    }
+
+    const request = new HueBridgeClient(config.bridgeIp, config.apiKey, timeoutMs)
+      .listLights()
+      .then((lights) => Object.keys(lights).length);
+
+    // Whether it worked or not, the calls go on afterwards and report for
+    // themselves.
+    this.warm = request.then(
+      () => undefined,
+      () => undefined
+    );
+    return request;
   }
 
   /**
@@ -151,6 +183,7 @@ export class HueMCPServer {
     // Handle tool calls
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
+      await this.warm;
       const started = Date.now();
 
       try {
