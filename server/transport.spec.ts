@@ -172,7 +172,58 @@ test("stdio still offers every tool, the old eight included", async () => {
   await client.close();
 });
 
-function run(args: string[], env: Record<string, string>): Promise<{ code: number | null; stderr: string }> {
+test("a slow first request to the bridge is taken by the warm-up, not by the first tool call", async () => {
+  const previous = process.env.HUE_TIMEOUT_MS;
+  process.env.HUE_TIMEOUT_MS = "300";
+  const app = new HueMCPServer("http");
+  await app.initialize();
+  if (previous === undefined) delete process.env.HUE_TIMEOUT_MS;
+  else process.env.HUE_TIMEOUT_MS = previous;
+
+  const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_home", arguments: {} } };
+  const post = (server: NodeHttpServer) =>
+    fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...auth },
+      body: JSON.stringify(call),
+    }).then(async (response) => (await response.json()) as { result: { isError?: boolean } });
+
+  const server = await startHttpServer(app, { host: "127.0.0.1", port: 0, token: TOKEN });
+  try {
+    // Without a warm-up the slow request is the tool call's own and times out.
+    bridge.slowNextMs = 800;
+    assert.match(text((await post(server)).result), /did not answer within 300 ms/);
+
+    // With one, the tool call waits for it and then gets a fast bridge.
+    bridge.slowNextMs = 800;
+    const started = Date.now();
+    const warm = app.warmUp();
+    const answer = await post(server);
+    assert.equal(answer.result.isError, undefined);
+    assert.match(text(answer.result), /^Rooms:/);
+    assert.ok(Date.now() - started >= 700, "the call should have waited for the warm-up");
+    assert.equal(await warm, 7);
+
+    // A warm-up that fails does not take the calls down with it.
+    bridge.hang = true;
+    const failed = app.warmUp(200);
+    await assert.rejects(failed, /did not answer within 200 ms/);
+    bridge.hang = false;
+    assert.match(text((await post(server)).result), /^Rooms:/);
+  } finally {
+    bridge.hang = false;
+    bridge.slowNextMs = 0;
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+/** Runs the CLI and stops it once its log shows `until`, or after 5 s. */
+function run(
+  args: string[],
+  env: Record<string, string>,
+  until: RegExp = /listening/
+): Promise<{ code: number | null; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [ENTRY, ...args], { env: { PATH: process.env.PATH, ...env } });
     let stderr = "";
@@ -183,7 +234,7 @@ function run(args: string[], env: Record<string, string>): Promise<{ code: numbe
       resolve({ code, stderr });
     });
     child.stderr.on("data", () => {
-      if (stderr.includes("listening")) child.kill("SIGTERM");
+      if (until.test(stderr)) child.kill("SIGTERM");
     });
   });
 }
@@ -202,12 +253,13 @@ test("`serve` exits with an error when there is no token or no bridge config", a
 });
 
 test("`serve` starts with a token and a configured bridge, and stops on SIGTERM", async () => {
-  const started = await run(["serve", "--port", "0"], {
-    HUE_BRIDGE_IP: bridge.address,
-    HUE_API_KEY: API_KEY,
-    HUEMCP_HTTP_TOKEN: TOKEN,
-  });
+  const started = await run(
+    ["serve", "--port", "0"],
+    { HUE_BRIDGE_IP: bridge.address, HUE_API_KEY: API_KEY, HUEMCP_HTTP_TOKEN: TOKEN },
+    /Hue Bridge answered/
+  );
   assert.match(started.stderr, /Hue MCP server listening/);
+  assert.match(started.stderr, /Hue Bridge answered {"lights":7,/);
   assert.ok(!started.stderr.includes(TOKEN));
   assert.equal(started.code, 0);
 });
