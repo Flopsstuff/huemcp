@@ -149,3 +149,6 @@ vite.config.ts.timestamp-*
 
 # private local notes, never committed
 *.local.md
+
+# local MCP client config, holds a token
+.mcp.json

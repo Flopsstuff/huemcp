@@ -13,3 +13,5 @@ tsconfig.json
 package.tgz
 yarn.lock
 
+.mcp.json
+*.local.md
