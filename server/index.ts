@@ -5,6 +5,7 @@ import { HueMCPServer } from "./server.js";
 import { ConfigManager } from "./config.js";
 import { BridgeDiscovery } from "./bridge-discovery.js";
 import { Logger } from "./logger.js";
+import { resolveHttpOptions, startHttpServer, MCP_PATH } from "./http-server.js";
 
 // Load .env file only in development mode
 if (process.env.NODE_ENV === 'development') {
@@ -36,6 +37,43 @@ async function runSetup() {
   }
 }
 
+async function runServe(argv: string[]) {
+  // Checked first: without a token nothing else is worth starting.
+  const options = resolveHttpOptions(argv, process.env);
+
+  const logger = Logger.getInstance();
+  logger.enable();
+  logger.useStderr();
+
+  const app = new HueMCPServer("http");
+  await app.initialize();
+
+  if (!app.isConfigured()) {
+    // The setup tools are not served over HTTP, so an unconfigured server
+    // could do nothing at all.
+    throw new Error(
+      "Hue Bridge is not configured. Run `huemcp setup`, or set HUE_BRIDGE_IP and HUE_API_KEY, then start again."
+    );
+  }
+
+  const httpServer = await startHttpServer(app, options);
+  const shutdown = () => {
+    logger.info("Server shutting down");
+    httpServer.close(() => process.exit(0));
+    // Idle keep-alive connections would hold the close back.
+    httpServer.closeIdleConnections();
+    setTimeout(() => process.exit(0), 3000).unref();
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+
+  const address = httpServer.address();
+  const port = address && typeof address === "object" ? address.port : options.port;
+  logger.info("Hue MCP server listening", {
+    url: `http://${options.host}:${port}${MCP_PATH}`,
+  });
+}
+
 async function main() {
   // Parse command
   const command = args[0];
@@ -51,6 +89,15 @@ async function main() {
       // Default: start MCP server
       const server = new HueMCPServer();
       await server.run();
+      break;
+
+    case "serve":
+      try {
+        await runServe(args.slice(1));
+      } catch (error) {
+        console.error(`Cannot start: ${error instanceof Error ? error.message : String(error)}`);
+        process.exit(1);
+      }
       break;
 
     case "help":
@@ -75,14 +122,22 @@ Usage:
   huemcp [command]
 
 Commands:
-  start      Start MCP server (default)
+  start      Start MCP server on stdio (default)
+  serve      Start MCP server on HTTP, for clients on the network
   setup      Configure Hue Bridge connection
   help       Show this help message
+
+Options for serve:
+  --host <address>    Address to listen on (default 127.0.0.1, or HUEMCP_HTTP_HOST)
+  --port <port>       Port to listen on (default 4830, or HUEMCP_HTTP_PORT)
+
+  serve requires HUEMCP_HTTP_TOKEN: clients send it as "Authorization: Bearer <token>".
 
 Examples:
   huemcp setup        # Run configuration wizard (first time)
   huemcp start        # Start MCP server
   huemcp              # Start MCP server (default)
+  huemcp serve --host 0.0.0.0    # Serve the home network at /mcp
 `);
 }
 

@@ -73,6 +73,18 @@
     {
       "name": "update_room",
       "description": "Control all lights in a room at once. Can set on/off state, brightness, and color for the entire room."
+    },
+    {
+      "name": "get_home",
+      "description": "Short overview of the home as text: rooms and zones with their lights, what is on and how bright, and the scenes of each room. Start here to learn the names that set_light and activate_scene take."
+    },
+    {
+      "name": "set_light",
+      "description": "Control a room, a zone or a single light by its name: turn it on or off, set brightness in percent, make it brighter or dimmer, set a color or a white tone. Names ignore case and may be in any language the home uses. If the name fits nothing or more than one thing, the error lists the choices."
+    },
+    {
+      "name": "activate_scene",
+      "description": "Turn on a scene by its name. Scenes of different rooms often share a name: give the room then. If the name fits nothing or more than one scene, the error lists the choices."
     }
   ],
   "keywords": [

@@ -4,14 +4,29 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { HueBridgeClient } from "./hue-bridge-client.js";
+import { HueBridgeClient, DEFAULT_HUE_TIMEOUT_MS } from "./hue-bridge-client.js";
+import { getHome, setLight, activateScene, SetLightArgs, ActivateSceneArgs } from "./home.js";
 import { ConfigManager } from "./config.js";
 import { BridgeDiscovery } from "./bridge-discovery.js";
 import { Logger } from "./logger.js";
 import {
   TOOLS_SETUP,
+  TOOLS_CONTROL,
   TOOLS_ALL,
 } from "./tools.js";
+
+/**
+ * "stdio" serves one local client and includes bridge setup. "http" serves the
+ * network: no setup tools, and the bridge must already be configured.
+ */
+export type ServerMode = "stdio" | "http";
+
+const NOT_CONFIGURED = "Bridge not configured. Run discover_bridge and complete_bridge_setup first.";
+
+function hueTimeoutMs(): number {
+  const value = Number(process.env.HUE_TIMEOUT_MS);
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_HUE_TIMEOUT_MS;
+}
 
 // Helper function to format MCP responses
 function createMCPResponse(data: string | object, isError: boolean = false) {
@@ -56,20 +71,37 @@ interface CompleteBridgeSetupArgs {
 }
 
 export class HueMCPServer {
-  private server: Server;
+  private server: Server | null = null;
   private configManager: ConfigManager;
   private bridgeClient: HueBridgeClient | null = null;
   private bridgeDiscovery: BridgeDiscovery;
   private logger = Logger.getInstance();
 
-  constructor() {
+  constructor(private mode: ServerMode = "stdio") {
     this.configManager = new ConfigManager();
     this.bridgeDiscovery = new BridgeDiscovery(this.configManager);
-    
+
     // Enable logging for MCP server
     this.logger.enable();
-    
-    this.server = new Server(
+  }
+
+  async initialize(): Promise<void> {
+    const config = await this.configManager.load();
+    if (config) {
+      this.bridgeClient = new HueBridgeClient(config.bridgeIp, config.apiKey, hueTimeoutMs());
+    }
+  }
+
+  isConfigured(): boolean {
+    return this.configManager.isConfigured();
+  }
+
+  /**
+   * A protocol server with the tool handlers attached. Stdio keeps one for the
+   * life of the process; stateless HTTP makes one per request.
+   */
+  createServer(): Server {
+    const server = new Server(
       {
         name: "huemcp",
         version: "0.1.0",
@@ -81,32 +113,29 @@ export class HueMCPServer {
       }
     );
 
-    this.setupHandlers();
-    this.setupErrorHandling();
-  }
-
-  async initialize(): Promise<void> {
-    const config = await this.configManager.load();
-    if (config) {
-      this.bridgeClient = new HueBridgeClient(config.bridgeIp, config.apiKey);
-    }
-  }
-
-  setupErrorHandling(): void {
-    this.server.onerror = (error) => {
+    server.onerror = (error) => {
       this.logger.error("MCP Server error", { error: String(error) });
     };
 
-    process.on("SIGINT", async () => {
-      this.logger.info("Server shutting down");
-      await this.server.close();
-      process.exit(0);
-    });
+    this.setupHandlers(server);
+    return server;
   }
 
-  setupHandlers(): void {
+  private requireBridge(): HueBridgeClient {
+    if (!this.bridgeClient) {
+      throw new Error(NOT_CONFIGURED);
+    }
+    return this.bridgeClient;
+  }
+
+  setupHandlers(server: Server): void {
     // List available tools - dynamic based on configuration
-    this.server.setRequestHandler(ListToolsRequestSchema, async () => {
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
+      if (this.mode === "http") {
+        return {
+          tools: TOOLS_CONTROL
+        };
+      }
       if (!this.configManager.isConfigured()) {
         // No config - only discovery tools available
         return {
@@ -120,10 +149,15 @@ export class HueMCPServer {
     });
 
     // Handle tool calls
-    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
+      const started = Date.now();
 
       try {
+        if (this.mode === "http" && TOOLS_SETUP.some((tool) => tool.name === name)) {
+          throw new Error(`Unknown tool: ${name}`);
+        }
+
         switch (name) {
           case "discover_bridge": {
             return await this.handleDiscoverBridge();
@@ -215,6 +249,15 @@ export class HueMCPServer {
             
             return createMCPResponse(`✅ Room ${room_id} updated successfully`);
           }
+          case "get_home": {
+            return createMCPResponse(await getHome(this.requireBridge()));
+          }
+          case "set_light": {
+            return createMCPResponse(await setLight(this.requireBridge(), (args ?? {}) as SetLightArgs));
+          }
+          case "activate_scene": {
+            return createMCPResponse(await activateScene(this.requireBridge(), (args ?? {}) as ActivateSceneArgs));
+          }
           default:
             throw new Error(`Unknown tool: ${name}`);
         }
@@ -222,6 +265,12 @@ export class HueMCPServer {
         const errorMessage = error instanceof Error ? error.message : String(error);
         this.logger.error("Tool execution error", { tool: name, error: errorMessage });
         return createMCPResponse(`Error: ${errorMessage}`, true);
+      } finally {
+        // For the service log. The stdio server logs to a file that nothing
+        // rotates, so there only errors are written.
+        if (this.mode === "http") {
+          this.logger.info("Tool call", { tool: name, ms: Date.now() - started });
+        }
       }
     });
   }
@@ -254,10 +303,10 @@ export class HueMCPServer {
     });
 
     // Reinitialize bridge client with new config
-    this.bridgeClient = new HueBridgeClient(bridgeIp, configResult.apiKey);
+    this.bridgeClient = new HueBridgeClient(bridgeIp, configResult.apiKey, hueTimeoutMs());
     
     // Notify client that tools list has changed
-    await this.server.notification({
+    await this.server?.notification({
       method: "notifications/tools/list_changed",
       params: {}
     });
@@ -278,8 +327,17 @@ export class HueMCPServer {
 
   async run(): Promise<void> {
     await this.initialize();
+    const server = this.createServer();
+    this.server = server;
+
+    process.on("SIGINT", async () => {
+      this.logger.info("Server shutting down");
+      await server.close();
+      process.exit(0);
+    });
+
     const transport = new StdioServerTransport();
-    await this.server.connect(transport);
+    await server.connect(transport);
     
     const configured = this.configManager.isConfigured();
     this.logger.info("Hue MCP server started", { configured });
