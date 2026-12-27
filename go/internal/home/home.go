@@ -385,6 +385,11 @@ func LoadHome(client *hue.Client, withScenes bool) (*Home, error) {
 		wg.Add(1)
 		go func(i int, call func() (any, error)) {
 			defer wg.Done()
+			defer func() {
+				if p := recover(); p != nil {
+					once.Do(func() { firstErr = fmt.Errorf("%v", p) })
+				}
+			}()
 			data, err := call()
 			if err != nil {
 				once.Do(func() { firstErr = err })

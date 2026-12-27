@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"math"
 	"mime"
@@ -125,6 +126,14 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func(i int, req *jsv.Object) {
 			defer wg.Done()
+			// A panic in a goroutine is not seen by ServeHTTP's recover and
+			// would end the process.
+			defer func() {
+				if p := recover(); p != nil {
+					h.log.Error("MCP request failed", jsv.O("error", fmt.Sprint(p)))
+					responses[i] = errorResponse(req.Get("id"), -32603, "Internal error")
+				}
+			}()
 			responses[i] = h.handleRequest(req)
 		}(i, req)
 	}

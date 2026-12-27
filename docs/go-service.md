@@ -83,7 +83,7 @@ Updating is replacing `/usr/local/bin/huemcp` and running `systemctl restart hue
 
 - **Settings from the environment only.** The Go binary does not read `hue-config.json`; set `HUE_BRIDGE_IP` and `HUE_API_KEY`. There is no `setup` command: get the API key with `node dist/index.js setup` or by hand, as in the [Manual Setup Guide](./manual-setup.md).
 - **HTTP mode only.** No `start` (stdio), no `discover_bridge` / `complete_bridge_setup` (they answer as unknown tools, as over HTTP in Node).
-- **Loopback requests must be addressed to loopback.** When the server listens on a loopback address (the default `127.0.0.1`), a request whose `Host` header names another host is refused with `403`. This is the DNS rebinding protection of the MCP Go SDK; the Node SDK leaves it off. It does not affect a server that listens on `0.0.0.0` or on a network address.
+- **Loopback requests must be addressed to loopback.** When the server listens on a loopback address (the default `127.0.0.1`), a request whose `Host` header names another host is refused with `403`. This is the DNS rebinding protection of the MCP Go SDK; the Node SDK leaves it off. It does not affect a server that listens on `0.0.0.0` or on a network address. A reverse proxy on the same machine must therefore send a loopback `Host` to the server: nginx does this by default, Caddy does not and needs `header_up Host {upstream_hostport}` in its `reverse_proxy` block. Without it every call gets `403`.
 - **The MCP layer is written by hand**, not taken from the Go SDK: it answers exactly as the Node SDK does in stateless JSON mode (status codes, error texts, batch replies), which the Go SDK does not.
 
 ## Keeping the two versions alike

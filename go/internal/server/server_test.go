@@ -356,6 +356,28 @@ func TestForeignHostOnLoopbackIsRefused(t *testing.T) {
 	}
 }
 
+// A reverse proxy on the same machine that rewrites Host to the upstream
+// address (Caddy: header_up Host {upstream_hostport}) gets through.
+func TestProxyThatRewritesHostIsServed(t *testing.T) {
+	f := start(t, 1000)
+	for _, host := range []string{strings.TrimPrefix(f.baseURL, "http://"), "localhost:4830", "[::1]:4830"} {
+		req, _ := http.NewRequest(http.MethodPost, f.baseURL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
+		for k, v := range mcpHeaders() {
+			req.Header.Set(k, v)
+		}
+		req.Host = host
+		req.Header.Set("X-Forwarded-Host", "lights.example.lan")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			t.Fatalf("Host %s: status %d", host, resp.StatusCode)
+		}
+	}
+}
+
 func TestTooLargeBody(t *testing.T) {
 	f := start(t, 1000)
 	r := f.rpc(t, `{"jsonrpc":"2.0","id":1,"method":"ping","params":{"_meta":{"x":"`+strings.Repeat("a", maxRequestBodySize)+`"}}}`)
