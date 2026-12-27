@@ -20,17 +20,20 @@
   "scripts": {
     "build": "tsc",
     "start": "tsc && node dist/index.js",
+    "serve": "tsc && node dist/index.js serve",
     "setup": "tsc && node dist/index.js setup",
     "dev": "NODE_ENV=development tsc && NODE_ENV=development node dist/index.js",
     "dev:mcp": "NODE_ENV=development tsc && NODE_ENV=development node dist/index.js start",
     "dev:setup": "NODE_ENV=development tsc && NODE_ENV=development node dist/index.js setup",
+    "dev:serve": "NODE_ENV=development tsc && NODE_ENV=development node dist/index.js serve",
+    "test": "tsc && node --test \"dist/*.spec.js\"",
     "manifest": "node scripts/generate-manifest.js",
     "build:manifest": "yarn build && yarn manifest",
     "mcpb": "yarn build && yarn manifest && mcpb pack . ./build/huemcp.mcpb",
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^0.6.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "bonjour-service": "^1.3.0",
     "dotenv": "^17.2.3"
   },

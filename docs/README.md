@@ -14,6 +14,8 @@ This MCP server provides integration with Philips Hue smart lighting system, all
 - Control individual lights and grouped lights
 - Manage zones and rooms
 - Brightness and color control
+- Control by name, including scenes
+- stdio for a local client, HTTP for clients on the network
 
 ## Configuration
 
@@ -61,6 +63,37 @@ For manual Bridge discovery and API key generation using command-line tools, see
 - **list_rooms** - List all available rooms
 - **update_room** - Control all lights in a room at once
 
+### Control by Name
+
+These take the name a person would say, so one call is enough. Names ignore case and "ё"; a name that fits nothing, or more than one thing, is an error that lists the choices.
+
+- **get_home** - Short text overview: rooms and zones with their lights, what is on and how bright, and the scenes of each room
+- **set_light** - Control a room, zone or light by name
+  - `target` - name, or `all` for every light
+  - `kind` - `room`, `zone` or `light`; only needed when they share a name
+  - `on` - `true` or `false`
+  - `brightness` - percent, 1-100; turns the light on; 0 turns it off
+  - `brightness_delta` - change in percentage points, for example `-15`; does not turn on a light that is off
+  - `color` - `red`, `orange`, `yellow`, `lime`, `green`, `turquoise`, `cyan`, `blue`, `purple`, `lavender`, `magenta`, `pink`, `warm white`, `white`, `cool white`; Russian names are accepted too
+- **activate_scene** - Turn on a scene by name
+  - `scene` - name of the scene
+  - `room` - room or zone, needed when several rooms have a scene of that name
+
+Example of a `get_home` answer:
+
+```
+Rooms:
+- Living room [partly on]: Floor lamp 60%, Ceiling off, Strip 100%. Scenes: Relax, Bright
+- Bedroom [off]: Night light, Chandelier. Scenes: Relax
+Zones:
+- Downstairs [partly on]: Floor lamp, Ceiling, Strip. Scenes: Evening
+Lights without a room: Garland off
+```
+
+## HTTP Mode
+
+`huemcp serve` offers the control tools over MCP Streamable HTTP, protected by a token. The setup tools are not available there. See the [HTTP Mode guide](./http-mode.md).
+
 ## Usage in MCP Clients
 
 After configuration, you can control your lights through any MCP-compatible client (e.g., Claude Desktop, Cursor).
@@ -68,4 +101,5 @@ After configuration, you can control your lights through any MCP-compatible clie
 ## Additional Documentation
 
 - [Philips Hue API Documentation](./hue-api.md) - Philips Hue API Documentation V1 + V2 single doc
+- [HTTP Mode guide](./http-mode.md) - Running the server for clients on the network
 - [Manual Setup Guide](./manual-setup.md) - Step-by-step instructions for manual Bridge discovery and API key generation

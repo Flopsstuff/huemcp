@@ -7,6 +7,8 @@
 /server/
 /build/
 /docs/
+*.spec.js
+fake-hue-bridge.js
 tsconfig.json
 package.tgz
 yarn.lock

@@ -9,6 +9,8 @@ MCP server for controlling Philips Hue smart lights.
 - Control lights (on/off, brightness, color)
 - Manage **zones** and **rooms**
 - Support for **grouped lights**
+- Control by **name**: rooms, zones, lights and **scenes**, in one call (made for voice assistants)
+- **HTTP mode** for clients on the network, protected by a token
 
 ## Quick Start
 
@@ -53,6 +55,17 @@ yarn install
 ```bash
 yarn start
 ```
+
+### Over the Network (HTTP)
+
+To share one server between several clients, run it over HTTP instead of stdio:
+
+```bash
+export HUEMCP_HTTP_TOKEN="$(openssl rand -hex 32)"
+node dist/index.js serve --host 0.0.0.0
+```
+
+Clients connect to `http://<host>:4830/mcp` and send `Authorization: Bearer <token>`. See the [HTTP Mode guide](./docs/http-mode.md).
 
 **Need Bridge IP and API key?** See [Manual Setup Guide](./docs/manual-setup.md) for step-by-step instructions using mDNS and curl.
 
