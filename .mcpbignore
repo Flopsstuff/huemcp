@@ -7,6 +7,8 @@
 /server/
 /build/
 /docs/
+/go/
+/.github/workflows/ci.yml
 *.spec.js
 fake-hue-bridge.js
 tsconfig.json
