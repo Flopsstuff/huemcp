@@ -55,11 +55,13 @@ jobs:
           file bin/*
           file bin/huemcp-linux-armv6 | grep -q 'ARM, EABI5.*statically linked'
 
+      - name: Set up qemu for 32-bit ARM
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - name: Parity of the ARMv6 binary, under qemu
         working-directory: go
         env:
           HUEMCP_PARITY: '1'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-user-static
-          HUEMCP_PARITY_BINARY="$PWD/bin/huemcp-linux-armv6" go test -count=1 ./internal/parity/
+        run: HUEMCP_PARITY_BINARY="$PWD/bin/huemcp-linux-armv6" go test -count=1 ./internal/parity/
